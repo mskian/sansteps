@@ -1,0 +1,27 @@
+{
+  "name": "sansteps",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "@tanstack/react-query": "5.108.7",
+    "lucide-react": "1.89.0",
+    "recharts": "3.11.3",
+    "@fontsource-variable/geist-mono": "5.3.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.2",
+    "typescript": "7.0.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/vite": "4.3.5"
+  }
+}
