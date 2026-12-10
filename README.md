@@ -341,4 +341,4 @@ Issues and pull requests are welcome. Include reproduction steps for bug reports
 
 ## License
 
-See the repository's LICENSE file if provided. No license is assumed by this README.
+MIT
