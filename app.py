@@ -1,4 +1,4 @@
-import os, sqlite3, secrets, json, asyncio, math, logging
+import os, sqlite3, secrets, json, asyncio, math, logging, re
 from contextlib import suppress
 from contextlib import contextmanager, asynccontextmanager
 from datetime import datetime, timedelta, timezone, time
@@ -100,7 +100,7 @@ async def security(request, call_next):
         response = JSONResponse({'detail': 'Unauthorized'}, 401, headers={'WWW-Authenticate': 'Bearer'})
     else:
         response = await call_next(request)
-    response.headers.update({'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
+    response.headers.update({'Strict-Transport-Security': 'max-age=31536000', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), bluetooth=(), serial=(), hid=()', 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Resource-Policy': 'same-origin', 'X-Permitted-Cross-Domain-Policies': 'none', 'X-XSS-Protection': '0', 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow, noarchive', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"})
     return response
 
 class PayloadError(ValueError):
@@ -115,6 +115,7 @@ def instant(s, field='timestamp'):
         if type(s) in (int, float):
             d = datetime.fromtimestamp(s / 1000 if abs(s) >= 100000000000 else s, timezone.utc)
         elif isinstance(s, str):
+            s = re.sub(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:)(\d)(?=(?:[.,]\d+)?(?:Z|[+-]\d{2}:\d{2})$)', r'\g<1>0\2', s)
             d = datetime.fromisoformat(s.replace('Z', '+00:00'))
         else:
             raise ValueError()
@@ -125,7 +126,7 @@ def instant(s, field='timestamp'):
         raise PayloadError(f'Invalid timestamp at {field}; expected ISO 8601 with offset or Unix seconds/milliseconds') from None
 
 def ingest(payload):
-    sent = instant(payload['timestamp']).astimezone(timezone.utc)
+    sent = instant(payload.get('timestamp')).astimezone(timezone.utc)
     if sent > datetime.now(timezone.utc) + timedelta(minutes=15):
         LOG.warning('Webhook device clock is ahead of server; check time synchronization')
         sent = datetime.now(timezone.utc)
@@ -133,6 +134,8 @@ def ingest(payload):
     a, b = window()
     records = {}
     ignored = 0
+    invalid = 0
+    errors = []
     if not any((k in payload for k in ('steps', 'distance'))):
         raise ValueError('No steps or distance arrays')
     for metric, key in [('steps', 'count'), ('distance', 'meters')]:
@@ -140,25 +143,34 @@ def ingest(payload):
         if not isinstance(items, list) or len(items) > MAX_RECORDS:
             raise ValueError('Expected metric array (max 100000 records)')
         for i, r in enumerate(items):
-            start = instant(r.get('start_time'), f'record[{i}].start_time').astimezone(IST)
-            end = instant(r.get('end_time'), f'record[{i}].end_time').astimezone(IST)
-            day = start.date()
-            value = r[key]
-            if not a <= day <= b:
-                ignored += 1
-                continue
-            if not start < end:
-                raise ValueError('Invalid interval')
-            if r.get('metadata') or start.time() != time.min or end > start + timedelta(days=1) or (day < b and end != start + timedelta(days=1)):
-                ignored += 1
-                continue
-            if type(value) not in (int, float) or not math.isfinite(value) or value < 0 or (value > 1000000000.0) or (metric == 'steps' and type(value) != int):
-                raise ValueError('Invalid metric value')
-            k = (str(day), metric)
-            if k in records and records[k] != value:
-                raise ValueError('Conflicting daily aggregates')
-            records[k] = value
-    result = dict(inserted=0, updated=0, unchanged=0, stale=0, ignored=ignored)
+            try:
+                if not isinstance(r, dict):
+                    raise ValueError("Invalid record")
+                start = instant(r.get('start_time'), f'{metric}[{i}].start_time').astimezone(IST)
+                end = instant(r.get('end_time'), f'{metric}[{i}].end_time').astimezone(IST)
+                day = start.date()
+                value = r[key]
+                if not a <= day <= b:
+                    ignored += 1
+                    continue
+                if not start < end:
+                    raise ValueError('Invalid interval')
+                if r.get('metadata') or start.time() != time.min or end > start + timedelta(days=1) or (day < b and end != start + timedelta(days=1)):
+                    ignored += 1
+                    continue
+                if type(value) not in (int, float) or not math.isfinite(value) or value < 0 or (value > 1000000000.0) or (metric == 'steps' and type(value) != int):
+                    raise ValueError('Invalid metric value')
+                k = (str(day), metric)
+                if k in records and records[k] != value:
+                    raise ValueError('Conflicting daily aggregates')
+                records[k] = value
+            except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+                invalid += 1
+                if len(errors) < 20:
+                    errors.append(dict(metric=metric, index=i, detail=str(exc) if isinstance(exc, PayloadError) else "Invalid record"))
+    if invalid and not records:
+        raise PayloadError('No valid records; first error: ' + json.dumps(errors[0]))
+    result = dict(inserted=0, updated=0, unchanged=0, stale=0, ignored=ignored, invalid=invalid, errors=errors)
     with db() as c:
         c.execute('BEGIN IMMEDIATE')
         prune(c)
@@ -238,7 +250,7 @@ async def raw_webhook(request: Request):
     return await receive(request, ingest_raw)
 
 def ingest_raw(payload):
-    sent = instant(payload['timestamp']).astimezone(timezone.utc)
+    sent = instant(payload.get('timestamp')).astimezone(timezone.utc)
     if sent > datetime.now(timezone.utc) + timedelta(minutes=15):
         LOG.warning('Webhook device clock is ahead of server; check time synchronization')
         sent = datetime.now(timezone.utc)
@@ -249,46 +261,57 @@ def ingest_raw(payload):
     day = str(today)
     records = {}
     ignored = 0
+    invalid = 0
+    errors = []
     metadata_fallbacks = 0
     for i, r in enumerate(items):
-        start = instant(r.get('start_time'), f'record[{i}].start_time').astimezone(IST)
-        if start.date() != today:
-            ignored += 1
-            continue
-        end = instant(r.get('end_time'), f'record[{i}].end_time').astimezone(IST)
-        if not start < end:
-            raise ValueError('Invalid raw step interval')
-        if end > datetime.combine(today + timedelta(days=1), time.min, IST):
-            ignored += 1
-            continue
-        if start.time() == time.min and end - start > timedelta(hours=1) and (not r.get('metadata')):
-            ignored += 1
-            continue
-        count = r['count']
-        if type(count) != int or not 0 <= count <= 1000000000:
-            raise ValueError('Invalid metric value')
-        meta = r.get('metadata') or {}
-        origin = meta.get('data_origin') or 'unknown'
-        start = start.isoformat(timespec='microseconds')
-        end = end.isoformat(timespec='microseconds')
-        rid = meta.get('id') or start + '|' + end
-        if not isinstance(origin, str) or not isinstance(rid, str) or len(origin) > 512 or (len(rid) > 512):
-            raise ValueError('Invalid raw metadata')
         try:
-            modified = instant(meta.get('last_modified_time'), f'steps[{i}].metadata.last_modified_time').astimezone(timezone.utc)
-        except PayloadError:
-            modified = sent
-            metadata_fallbacks += 1
-        stamp = min(modified, sent).isoformat(timespec='microseconds')
-        key = (origin, rid)
-        row = (day, origin, rid, start, end, count, stamp)
-        old = records.get(key)
-        if old and old[-1] == stamp and (old != row):
-            ignored += 1
-            continue
-        if not old or old[-1] <= stamp:
-            records[key] = row
-    result = dict(inserted=0, updated=0, unchanged=0, stale=0, ignored=ignored, metadata_fallbacks=metadata_fallbacks)
+            if not isinstance(r, dict):
+                raise ValueError("Invalid record")
+            start = instant(r.get('start_time'), f'steps[{i}].start_time').astimezone(IST)
+            if start.date() != today:
+                ignored += 1
+                continue
+            end = instant(r.get('end_time'), f'steps[{i}].end_time').astimezone(IST)
+            if not start < end:
+                raise ValueError('Invalid raw step interval')
+            if end > datetime.combine(today + timedelta(days=1), time.min, IST):
+                ignored += 1
+                continue
+            if start.time() == time.min and end - start > timedelta(hours=1) and (not r.get('metadata')):
+                ignored += 1
+                continue
+            count = r['count']
+            if type(count) != int or not 0 <= count <= 1000000000:
+                raise ValueError('Invalid metric value')
+            meta = r.get('metadata') or {}
+            origin = meta.get('data_origin') or 'unknown'
+            start = start.isoformat(timespec='microseconds')
+            end = end.isoformat(timespec='microseconds')
+            rid = meta.get('id') or start + '|' + end
+            if not isinstance(origin, str) or not isinstance(rid, str) or len(origin) > 512 or (len(rid) > 512):
+                raise ValueError('Invalid raw metadata')
+            try:
+                modified = instant(meta.get('last_modified_time'), f'steps[{i}].metadata.last_modified_time').astimezone(timezone.utc)
+            except PayloadError:
+                modified = sent
+                metadata_fallbacks += 1
+            stamp = min(modified, sent).isoformat(timespec='microseconds')
+            key = (origin, rid)
+            row = (day, origin, rid, start, end, count, stamp)
+            old = records.get(key)
+            if old and old[-1] == stamp and (old != row):
+                ignored += 1
+                continue
+            if not old or old[-1] <= stamp:
+                records[key] = row
+        except (ValueError, KeyError, TypeError, AttributeError, OverflowError) as exc:
+            invalid += 1
+            if len(errors) < 20:
+                errors.append(dict(metric='steps', index=i, detail=str(exc) if isinstance(exc, PayloadError) else "Invalid record"))
+    if invalid and not records:
+        raise PayloadError('No valid records; first error: ' + json.dumps(errors[0]))
+    result = dict(inserted=0, updated=0, unchanged=0, stale=0, ignored=ignored, invalid=invalid, errors=errors, metadata_fallbacks=metadata_fallbacks)
     if metadata_fallbacks:
         LOG.warning('Raw steps: used upload timestamp for %d invalid or missing modification timestamps', metadata_fallbacks)
     with db() as c:
