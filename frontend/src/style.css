@@ -1,346 +1,927 @@
 @import "tailwindcss";
+
+/* ============================================================================
+   1. DESIGN TOKENS & THEMES (Dark · AMOLED · Light)
+   ============================================================================ */
+
 :root {
-  font-family: system-ui,sans-serif;
+  font-family: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
   color-scheme: dark;
-  --bg: #101817;
-  --panel: #192522;
-  --text: #e7f2ed;
-  --muted: #9aafa7;
-  --line: #30433c;
+
+  /* Core surfaces & typography */
+  --bg: #0b1110;
+  --panel: #121b18;
+  --panel-elevated: #17231f;
+  --text: #eef6f2;
+  --muted: #8ea59b;
+  --line: #23332d;
+  --line-strong: #324940;
+
+  /* Semantic accents */
+  --accent: #34d399;
+  --accent-bg: rgba(16, 185, 129, 0.14);
+  --status-10k: #10b981;
+  --status-8k: #34d399;
+  --status-low: #f59e0b;
+  --sky: #38bdf8;
+  --coral: #fb923c;
+  --ring-track: #22322c;
+
+  /* GitHub-style 5-level heatmap palette */
+  --heat-0: #1b2823;
+  --heat-0-border: #283a33;
+  --heat-1: #164e36;
+  --heat-2: #15803d;
+  --heat-3: #22c55e;
+  --heat-4: #4ade80;
+  --heat-now: #fbbf24;
 }
-:root[data-theme=amoled] {
-  --bg: #000;
-  --panel: #101010;
-  --line: #292929;
+
+:root[data-theme="amoled"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --panel: #0b0e0d;
+  --panel-elevated: #121715;
+  --text: #f3f9f6;
+  --muted: #8d9e96;
+  --line: #1d2522;
+  --line-strong: #2d3834;
+  --ring-track: #1a211e;
+
+  --heat-0: #141816;
+  --heat-0-border: #232b27;
+  --heat-1: #0f3d29;
+  --heat-2: #15753a;
+  --heat-3: #22c55e;
+  --heat-4: #4ade80;
 }
-:root[data-theme=light] {
+
+:root[data-theme="light"] {
   color-scheme: light;
-  --bg: #edf4ef;
-  --panel: #fff;
-  --text: #172a22;
-  --muted: #52675e;
-  --line: #d4e1d9;
+  --bg: #f1f6f3;
+  --panel: #ffffff;
+  --panel-elevated: #f6faf7;
+  --text: #0f241c;
+  --muted: #4b6359;
+  --line: #d6e3dc;
+  --line-strong: #b9cec2;
+
+  --accent: #059669;
+  --accent-bg: rgba(5, 150, 105, 0.12);
+  --status-10k: #059669;
+  --status-8k: #0d9488;
+  --status-low: #d97706;
+  --sky: #0284c7;
+  --coral: #ea580c;
+  --ring-track: #e1ece6;
+
+  --heat-0: #e6efe9;
+  --heat-0-border: #d2e0d8;
+  --heat-1: #bbf7d0;
+  --heat-2: #4ade80;
+  --heat-3: #16a34a;
+  --heat-4: #14532d;
+  --heat-now: #d97706;
 }
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-}
-.panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  padding: 18px;
-}
-.muted {
-  color: var(--muted);
-}
-button {
-  cursor: pointer;
-  padding: 9px 12px;
-  border-radius: 12px;
-  background: var(--panel);
-  color: var(--text);
-}
-button:focus-visible {
-  outline: 2px solid #34d399;
-}
-.active {
-  background: #166534;
-  color: white;
-}
-.nav {
-  background: var(--panel);
-  border-top: 1px solid var(--line);
-  padding: 8px 0 max(8px,env(safe-area-inset-bottom));
-}
-.selected {
-  color: #10b981;
-}
-td,th {
-  text-align: left;
-  padding: 12px 5px;
-  border-bottom: 1px solid var(--line);
-}
-th {
-  color: var(--muted);
-}
-:root {
-  font-family: 'Geist Mono Variable',monospace;
-  --bg: #101412;
-  --panel: #191f1c;
-  --text: #eef5ef;
-  --muted: #a6b5ab;
-  --line: #303b34;
-}
-* {
+
+/* ============================================================================
+   2. BASE & LAYOUT SHELL
+   ============================================================================ */
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
+
 html {
   min-height: 100%;
   scroll-padding-bottom: 110px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
+
 body {
+  margin: 0;
   min-width: 0;
   min-height: 100dvh;
+  background-color: var(--bg);
+  color: var(--text);
 }
+
 #root {
   min-height: 100dvh;
 }
+
 .shell {
-  max-width: 1100px;
-  margin: auto;
-  padding: 24px 24px calc(112px + env(safe-area-inset-bottom));
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px 20px calc(116px + env(safe-area-inset-bottom, 0px));
   min-width: 0;
 }
+
+.muted {
+  color: var(--muted);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   3. HEADER & LIVE SYNC STATUS
+   ============================================================================ */
+
 .topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
-.topbar h1 {
-  letter-spacing: -.08em;
+
+.brand-badge {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: var(--accent-bg);
+  color: var(--accent);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
 }
+
+.brand-title {
+  margin: 0;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  line-height: 1.15;
+}
+
 .sync-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 11px;
   color: var(--muted);
-  margin-bottom: 24px;
+  margin-bottom: 18px;
   min-height: 18px;
 }
+
+.sync-indicator {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: var(--status-10k);
+  flex-shrink: 0;
+}
+
+.sync-indicator.is-busy {
+  background-color: var(--status-low);
+}
+
+.sync-indicator.is-error {
+  background-color: #ef4444;
+}
+
+/* ============================================================================
+   4. PANELS, BUTTONS & CONTROLS (CPU-Friendly — No Filter Repaints)
+   ============================================================================ */
+
 .panel {
   min-width: 0;
-  border-radius: 24px;
-  padding: 22px;
-  box-shadow: 0 5px 20px #0000000a;
+  background-color: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 20px;
+  /* Isolates layout & paint recalculations inside each card */
+  contain: layout style;
 }
+
 .panel p {
   overflow-wrap: anywhere;
 }
-.nav {
-  position: fixed;
-  z-index: 20;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-  background: var(--panel);
-  box-shadow: 0 -8px 30px #0002;
-}
-.nav button {
-  flex: 1;
-  min-width: 0;
-  min-height: 54px;
-  background: transparent;
-}
-.nav button.selected {
-  background: #10b98120;
-  color: #10b981;
-}
-.nav button span {
-  font-size: 11px;
-}
+
 button {
+  cursor: pointer;
   min-height: 40px;
-  transition: background .15s,opacity .15s;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background-color: var(--panel);
+  color: var(--text);
+  font: inherit;
+  transition: background-color 0.14s ease, border-color 0.14s ease,
+    color 0.14s ease, transform 0.12s ease;
 }
+
+button:hover:not(:disabled) {
+  background-color: var(--panel-elevated);
+  border-color: var(--line-strong);
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 button:disabled {
-  opacity: .55;
+  opacity: 0.55;
   cursor: wait;
 }
-button:hover:not(:disabled) {
-  filter: brightness(1.12);
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 11px;
 }
-.recharts-wrapper {
-  font-size: 11px;
+
+.icon-btn-sm {
+  display: grid;
+  place-items: center;
+  min-height: 32px;
+  width: 32px;
+  padding: 0;
+  border-radius: 10px;
 }
-.recharts-responsive-container {
-  min-width: 0;
-}
-table {
-  font-variant-numeric: tabular-nums;
-}
-th,td {
-  white-space: nowrap;
-}
+
 .active {
-  background: #166534;
-  color: white;
+  background-color: #059669;
+  border-color: #059669;
+  color: #ffffff;
 }
-@media(max-width:600px) {
-  .shell {
-    padding: 18px 12px calc(112px + env(safe-area-inset-bottom));
-  }
-  .panel {
-    padding: 14px;
-    border-radius: 18px;
-  }
-  .topbar h1 {
-    font-size: 21px;
-  }
-  .topbar button {
-    padding: 8px;
-  }
-  .panel .text-xl {
-    font-size: 16px;
-  }
-  .nav button {
-    padding: 8px 2px;
-  }
-  .nav button span {
-    font-size: 10px;
-  }
-  th,td {
-    font-size: 11px;
-    padding: 12px 6px;
-  }
+
+.active:hover:not(:disabled) {
+  background-color: #047857;
+  border-color: #047857;
 }
-@media(prefers-reduced-motion:reduce) {
-  * {
-    animation: none!important;
-    transition: none!important;
-  }
+
+.segmented {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background-color: var(--panel-elevated);
+  border: 1px solid var(--line);
 }
+
+.segmented button {
+  min-height: 32px;
+  padding: 4px 12px;
+  font-size: 12px;
+  border: 1px solid transparent;
+  background-color: transparent;
+  border-radius: 10px;
+}
+
+.segmented button.active {
+  background-color: #059669;
+  color: #ffffff;
+}
+
 .section-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  margin: 0;
   font-weight: 650;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
 }
+
 .section-title svg {
-  color: #34d399;
+  color: var(--accent);
   flex-shrink: 0;
 }
-.timeline-row {
-  display: grid;
-  grid-template-columns: 12px minmax(0,1fr) auto;
+
+.pill-badge {
+  display: inline-flex;
   align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--accent);
+  background-color: var(--accent-bg);
+  border: 1px solid var(--line);
+}
+
+.state-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background-color: var(--panel-elevated);
+  border: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.state-error {
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #f87171;
+}
+
+/* ============================================================================
+   5. GOAL RING & KPI TILES
+   ============================================================================ */
+
+.ring-wrap {
+  position: relative;
+  aspect-ratio: 1;
+  width: 100%;
+  max-width: clamp(168px, 50vw, 232px);
+}
+
+.ring-arc {
+  transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 0.25s ease;
+}
+
+.ring-count {
+  font-size: clamp(1.5rem, 5vw, 2.05rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.ring-pct {
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  background-color: var(--panel-elevated);
+  border: 1px solid var(--line);
+}
+
+.goal-card {
+  border-radius: 15px;
+  border: 1px solid var(--line);
+  background-color: var(--panel-elevated);
+  padding: 12px;
+  min-width: 0;
+}
+
+.mini-bar {
+  margin-top: 8px;
+  height: 5px;
+  width: 100%;
+  border-radius: 999px;
+  background-color: var(--ring-track);
+  overflow: hidden;
+}
+
+.mini-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.tile {
+  padding: 16px;
+}
+
+.tile-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tile-icon {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  flex-shrink: 0;
+}
+
+.tile-icon.tone-emerald {
+  color: var(--status-10k);
+  background-color: rgba(16, 185, 129, 0.14);
+}
+
+.tile-icon.tone-sky {
+  color: var(--sky);
+  background-color: rgba(56, 189, 248, 0.14);
+}
+
+.tile-icon.tone-amber {
+  color: var(--status-low);
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.tile-icon.tone-coral {
+  color: var(--coral);
+  background-color: rgba(251, 146, 60, 0.14);
+}
+
+.tile-value {
+  margin: 10px 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+/* ============================================================================
+   6. GITHUB-STYLE 24-HOUR COMMIT DOT TIMELINE (12:00 AM – 11:59 PM)
+   ============================================================================ */
+
+.timeline-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.timeline-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background-color: var(--panel-elevated);
+  border: 1px solid var(--line);
+  font-size: 11px;
+  min-width: 0;
+}
+
+.timeline-stat strong {
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Desktop/Tablet: AM & PM halves sit side-by-side for full 24h left-to-right sweep */
+.timeline-halves {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
+}
+
+.half-block {
+  background-color: var(--panel-elevated);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 12px;
+  min-width: 0;
+  contain: layout style;
+}
+
+.half-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 11px;
+}
+
+.half-title {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.half-title strong {
+  color: var(--accent);
   font-size: 12px;
 }
-.timeline-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #34d399;
+
+.half-total {
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
 }
-.recharts-tooltip-wrapper {
-  outline: none;
-}
-.recharts-default-tooltip,.recharts-tooltip-item,.recharts-tooltip-label {
-  color: var(--text)!important;
-}
-.nav {
-  padding-bottom: calc(12px + env(safe-area-inset-bottom,0px));
-}
-.shell {
-  padding-bottom: calc(130px + env(safe-area-inset-bottom,0px));
-}
-@media(max-width:480px) {
-  .timeline-row {
-    gap: 7px;
-    font-size: 11px;
-  }
-  .shell {
-    padding-bottom: calc(130px + env(safe-area-inset-bottom,0px));
-  }
-}
-:root {
-  --heat-0: #303b34;
-  --heat-1: #234b35;
-  --heat-2: #287b49;
-  --heat-3: #23a85d;
-  --heat-4: #4ade80;
-}
-:root[data-theme=amoled] {
-  --heat-0: #292929;
-  --heat-1: #163b28;
-}
-:root[data-theme=light] {
-  --heat-0: #e1e8e3;
-  --heat-1: #b7e4c7;
-  --heat-2: #74c69d;
-  --heat-3: #40916c;
-  --heat-4: #17663e;
-}
-.dot-grid {
+
+/* 13-column GitHub commit matrix: quarter axis (26px) + 12 equal hour columns */
+.gh-matrix {
   display: grid;
-  width: 100%;
-  grid-template-columns: repeat(24,minmax(0,1fr));
-  gap: 5px;
+  grid-template-columns: 26px repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  align-items: center;
 }
-.dot-grid .activity-dot {
+
+.gh-corner {
+  display: block;
+}
+
+.gh-hour-label {
+  text-align: center;
+  font-size: 10px;
+  color: var(--muted);
+  line-height: 1.2;
+  padding-bottom: 2px;
+  user-select: none;
+}
+
+.gh-quarter-label {
+  font-size: 10px;
+  color: var(--muted);
+  text-align: right;
+  padding-right: 4px;
+  line-height: 1;
+  user-select: none;
+}
+
+/* Individual 15-minute GitHub-style commit square */
+.gh-dot {
   width: 100%;
-  min-height: 0;
   min-width: 0;
+  min-height: 0;
   aspect-ratio: 1;
   padding: 0;
   border-radius: 4px;
   border: 1px solid transparent;
   touch-action: manipulation;
+  transition: transform 0.1s ease, border-color 0.12s ease;
 }
-.activity-dot[aria-pressed=true] {
+
+.gh-dot:hover {
+  transform: scale(1.12);
+  border-color: var(--text);
+}
+
+.gh-dot[aria-pressed="true"] {
   outline: 2px solid var(--text);
   outline-offset: 1px;
+  transform: scale(1.12);
+  z-index: 2;
 }
-.activity-dot:focus-visible {
-  outline: 2px solid var(--text);
-  outline-offset: 1px;
-}
+
+/* Heatmap intensity fills */
 .level-0 {
-  background: var(--heat-0);
+  background-color: var(--heat-0);
+  border-color: var(--heat-0-border);
 }
+
 .level-1 {
-  background: var(--heat-1);
+  background-color: var(--heat-1);
 }
+
 .level-2 {
-  background: var(--heat-2);
+  background-color: var(--heat-2);
 }
+
 .level-3 {
-  background: var(--heat-3);
+  background-color: var(--heat-3);
 }
+
 .level-4 {
-  background: var(--heat-4);
+  background-color: var(--heat-4);
 }
+
+/* Upcoming slots later today stay clearly visible while distinguished from elapsed zeros */
+.gh-dot.is-future {
+  opacity: 0.45;
+  border-style: dashed;
+}
+
+/* Current IST 15-minute slot highlight */
+.gh-dot.is-now,
+.legend-dot.is-now {
+  box-shadow: inset 0 0 0 1.5px var(--heat-now);
+  border-color: var(--heat-now);
+}
+
 .activity-legend {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 5px;
+  justify-content: space-between;
+  gap: 8px;
   margin: 12px 0;
   font-size: 11px;
   color: var(--muted);
 }
+
+.legend-now,
+.legend-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.legend-scale {
+  margin-left: auto;
+}
+
 .legend-dot {
+  display: inline-block;
   width: 12px;
   height: 12px;
   border-radius: 3px;
+  border: 1px solid transparent;
 }
+
+/* Selected slot inspector */
 .activity-detail {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-height: 65px;
-  padding: 12px;
+  gap: 10px;
+  min-height: 62px;
+  padding: 12px 14px;
+  background-color: var(--panel-elevated);
   border: 1px solid var(--line);
-  border-radius: 12px;
-  color: var(--text);
+  border-radius: 14px;
+}
+
+.level-chip {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+}
+
+.level-chip-0 {
+  color: var(--muted);
+  background-color: var(--panel);
+}
+
+.level-chip-1,
+.level-chip-2,
+.level-chip-3,
+.level-chip-4 {
+  color: var(--accent);
+  background-color: var(--accent-bg);
+}
+
+/* ============================================================================
+   7. RAW INTERVAL LIST (Virtual-Like Scroll via content-visibility)
+   ============================================================================ */
+
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.timeline-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--line);
   font-size: 12px;
+  /* Skips off-screen layout/paint for smooth scrolling on large record lists */
+  content-visibility: auto;
+  contain-intrinsic-size: 54px;
 }
-.activity-detail button {
-  min-height: 32px;
-  padding: 4px 10px;
+
+.timeline-row:last-child {
+  border-bottom: none;
 }
-@media(max-width: 760px) {
-  .dot-grid {
-    grid-template-columns: repeat(12,minmax(0,1fr));
+
+.timeline-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.load-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 12px;
+  background-color: var(--panel-elevated);
+}
+
+/* ============================================================================
+   8. HISTORY, TABLES, SYNC & CHARTS
+   ============================================================================ */
+
+.history-chip {
+  border-radius: 10px;
+  padding: 8px 4px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--line);
+}
+
+.history-chip.tone-10k {
+  background-color: rgba(16, 185, 129, 0.2);
+  color: var(--status-10k);
+  border-color: rgba(16, 185, 129, 0.35);
+}
+
+.history-chip.tone-8k {
+  background-color: rgba(52, 211, 153, 0.16);
+  color: var(--status-8k);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.history-chip.tone-low {
+  background-color: rgba(245, 158, 11, 0.16);
+  color: var(--status-low);
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.history-chip.tone-none {
+  background-color: var(--panel-elevated);
+  color: var(--muted);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 12px 8px;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+th {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.goal-tag {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sync-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.sync-row:last-child {
+  border-bottom: none;
+}
+
+.recharts-wrapper {
+  font-size: 11px;
+}
+
+.recharts-responsive-container {
+  min-width: 0;
+}
+
+.recharts-tooltip-wrapper {
+  outline: none;
+}
+
+/* ============================================================================
+   9. FIXED BOTTOM NAVIGATION
+   ============================================================================ */
+
+.nav {
+  position: fixed;
+  z-index: 30;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: var(--panel);
+  border-top: 1px solid var(--line);
+  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+}
+
+.nav-inner {
+  max-width: 640px;
+  margin: 0 auto;
+  display: flex;
+  gap: 6px;
+}
+
+.nav button {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background-color: transparent;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  color: var(--muted);
+}
+
+.nav button span {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.nav button.selected {
+  background-color: var(--accent-bg);
+  color: var(--accent);
+}
+
+/* ============================================================================
+   10. RESPONSIVE BREAKPOINTS & REDUCED MOTION
+   ============================================================================ */
+
+/* Stack AM above PM cleanly on tablets/phones so all 12 hour columns stay large & tappable */
+@media (max-width: 767px) {
+  .timeline-halves {
+    grid-template-columns: 1fr;
   }
 }
-@media(max-width: 400px) {
-  .dot-grid {
-    grid-template-columns: repeat(8,minmax(0,1fr));
+
+@media (max-width: 600px) {
+  .shell {
+    padding: 16px 12px calc(114px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .panel {
+    padding: 15px;
+    border-radius: 18px;
+  }
+
+  .brand-title {
+    font-size: 1.25rem;
+  }
+
+  .tile-value {
+    font-size: 1.08rem;
+  }
+
+  .half-block {
+    padding: 10px;
+  }
+
+  .gh-matrix {
+    grid-template-columns: 24px repeat(12, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .gh-dot {
+    border-radius: 3px;
+  }
+
+  th,
+  td {
+    font-size: 11px;
+    padding: 10px 6px;
+  }
+}
+
+/* Ultra-compact screens (<= 380px) */
+@media (max-width: 380px) {
+  .timeline-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .gh-matrix {
+    grid-template-columns: 22px repeat(12, minmax(0, 1fr));
+    gap: 2.5px;
+  }
+
+  .gh-hour-label,
+  .gh-quarter-label {
+    font-size: 9px;
+  }
+
+  .nav button span {
+    font-size: 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
